@@ -29,6 +29,11 @@ jobs:
           coverage: none
           tools: composer
 
+      - name: Verify PHP runtime is patched against PHP2Shell
+        run: |
+          php -v
+          php scripts/security/check-php2shell.php
+
       - name: Ensure that composer.json is valid
         run: composer validate --no-ansi --strict composer.json
 
