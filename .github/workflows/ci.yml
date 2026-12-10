@@ -83,6 +83,11 @@ jobs:
           coverage: none
           tools: composer
 
+      - name: Verify PHP runtime is patched against PHP2Shell
+        run: |
+          php -v
+          php scripts/security/check-php2shell.php
+
       - name: Get Composer cache directory
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
@@ -134,6 +139,11 @@ jobs:
           extensions: ${{ env.PHP_EXTENSIONS }}
           coverage: none
           tools: composer
+
+      - name: Verify PHP runtime is patched against PHP2Shell
+        run: |
+          php -v
+          php scripts/security/check-php2shell.php
 
       - name: Get Composer cache directory
         id: composer-cache
@@ -187,6 +197,11 @@ jobs:
           coverage: none
           tools: composer
 
+      - name: Verify PHP runtime is patched against PHP2Shell
+        run: |
+          php -v
+          php scripts/security/check-php2shell.php
+
       - name: Get Composer cache directory
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
@@ -230,6 +245,11 @@ jobs:
           extensions: ${{ env.PHP_EXTENSIONS }}
           coverage: none
           tools: composer
+
+      - name: Verify PHP runtime is patched against PHP2Shell
+        run: |
+          php -v
+          php scripts/security/check-php2shell.php
 
       - name: Get Composer cache directory
         id: composer-cache
@@ -298,6 +318,11 @@ jobs:
           extensions: ${{ env.PHP_EXTENSIONS }}
           ini-values: ${{ env.PHP_INI_VALUES }}
           tools: composer
+
+      - name: Verify PHP runtime is patched against PHP2Shell
+        run: |
+          php -v
+          php scripts/security/check-php2shell.php
 
       - name: Install ant 1.7
         run: |
