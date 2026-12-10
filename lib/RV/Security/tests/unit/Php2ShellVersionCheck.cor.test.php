@@ -28,9 +28,13 @@ class Test_RV_Security_Php2ShellVersionCheck extends UnitTestCase
             '8.1.0',
             '8.1.33',
             '8.2.34',
+            '8.2.35-beta1',
             '8.3.35',
+            '8.3.36-RC1',
+            '8.3.36-dev',
             '8.4.26',
             '8.5.11',
+            '8.5.12-alpha1',
             'invalid',
             '',
         ];

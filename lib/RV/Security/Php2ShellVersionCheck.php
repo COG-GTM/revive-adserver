@@ -38,7 +38,7 @@ class Php2ShellVersionCheck
      */
     public static function check(string $version): array
     {
-        if (!preg_match('/^(\d+)\.(\d+)\.(\d+)/', trim($version), $matches)) {
+        if (!preg_match('/^(\d+)\.(\d+)\.(\d+)(.*)$/', trim($version), $matches)) {
             return [
                 'patched' => false,
                 'version' => $version,
@@ -52,6 +52,8 @@ class Php2ShellVersionCheck
         $major = (int) $matches[1];
         $minor = (int) $matches[2];
         $normalized = sprintf('%d.%d.%d', $major, $minor, (int) $matches[3]);
+        $suffix = $matches[4];
+        $isPrerelease = $suffix !== '' && preg_match('/^[-.]?(?:dev|alpha|beta|rc)\b|^[-.]?(?:dev|alpha|beta|rc)\d/i', $suffix) === 1;
         $branch = sprintf('%d.%d', $major, $minor);
 
         if ($major > 8 || ($major === 8 && $minor >= 6)) {
@@ -74,7 +76,9 @@ class Php2ShellVersionCheck
         }
 
         $required = self::MINIMUM_PATCHED_VERSIONS[$branch];
-        if (version_compare($normalized, $required, '<')) {
+        $belowMinimum = version_compare($normalized, $required, '<')
+            || ($isPrerelease && version_compare($normalized, $required, '=='));
+        if ($belowMinimum) {
             return [
                 'patched' => false,
                 'version' => $normalized,
