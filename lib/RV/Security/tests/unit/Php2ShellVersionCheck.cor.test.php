@@ -77,9 +77,13 @@ class Test_RV_Security_Php2ShellVersionCheck extends UnitTestCase
             str_contains($testWorkflow, '"8.1"'),
             'test.yml matrix must not include EOL PHP 8.1',
         );
-        $this->assertTrue(
-            str_contains($testWorkflow, 'scripts/security/check-php2shell.php'),
-            'test.yml must run scripts/security/check-php2shell.php',
+        $setupPhpCount = substr_count($testWorkflow, 'shivammathur/setup-php@');
+        $gateCount = substr_count($testWorkflow, 'scripts/security/check-php2shell.php');
+        $this->assertTrue($setupPhpCount > 0, 'test.yml must configure PHP via setup-php');
+        $this->assertEqual(
+            $gateCount,
+            $setupPhpCount,
+            'Every setup-php job in test.yml must run scripts/security/check-php2shell.php',
         );
     }
 }
