@@ -12,8 +12,12 @@
 
 namespace RV\Config;
 
-use League\Flysystem\Adapter;
 use League\Flysystem\Filesystem;
+use League\Flysystem\Ftp\FtpAdapter;
+use League\Flysystem\Ftp\FtpConnectionOptions;
+use League\Flysystem\Local\LocalFilesystemAdapter;
+use League\Flysystem\UnixVisibility\PortableVisibilityConverter;
+use League\Flysystem\Visibility;
 use RV\DependencyInjection\Compiler\Html5ZipManagerPass;
 use RV\Manager\Html5ZipManager;
 use RV\Parser\DomainParser;
@@ -36,19 +40,34 @@ class AdminServiceConfigurator
     public static function configure(ContainerBuilder $container)
     {
         $container
-            ->register('filesystem.adapter.local', Adapter\Local::class)
+            ->register('filesystem.visibility', PortableVisibilityConverter::class)
+            ->setFactory([PortableVisibilityConverter::class, 'fromArray'])
+            ->addArgument([])
+            ->addArgument(Visibility::PUBLIC);
+
+        $container
+            ->register('filesystem.adapter.local', LocalFilesystemAdapter::class)
             ->addArgument('%store.webDir%')
+            ->addArgument(new Reference('filesystem.visibility'))
             ->addArgument(0);
 
         $container
-            ->register('filesystem.adapter.ftp', Adapter\Ftp::class)
+            ->register('filesystem.ftp.options', FtpConnectionOptions::class)
+            ->setFactory([FtpConnectionOptions::class, 'fromArray'])
             ->addArgument([
                 'host' => '%store.ftpHost%',
                 'username' => '%store.ftpUsername%',
                 'password' => '%store.ftpPassword%',
                 'root' => '%store.ftpPath%',
-                'passive' => '%store.ftpPassive%',
+                'passive' => (bool) $container->getParameter('store.ftpPassive'),
             ]);
+
+        $container
+            ->register('filesystem.adapter.ftp', FtpAdapter::class)
+            ->addArgument(new Reference('filesystem.ftp.options'))
+            ->addArgument(null)
+            ->addArgument(null)
+            ->addArgument(new Reference('filesystem.visibility'));
 
         $container
             ->register('filesystem', Filesystem::class)
