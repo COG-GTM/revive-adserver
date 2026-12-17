@@ -76,8 +76,7 @@ class AdminServiceConfigurator
                 $container->getParameter('store.mode') ?
                 'filesystem.adapter.ftp' : // store.mode 1: FTP
                 'filesystem.adapter.local', // store.mode 0: Local
-            ))
-            ->addArgument(['visibility' => Visibility::PUBLIC, 'directory_visibility' => Visibility::PUBLIC]);
+            ));
 
         $container
             ->addCompilerPass(new Html5ZipManagerPass())
