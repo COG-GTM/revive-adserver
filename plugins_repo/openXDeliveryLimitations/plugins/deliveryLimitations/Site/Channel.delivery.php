@@ -55,9 +55,9 @@ function MAX_checkSite_Channel($limitation, $op, $aParams = [])
             }
         }
     }
-    $result = true; // Set to true in case of error in eval
+    $result = true; // Set to true in case of error evaluating compiled limitation
     if (!empty($aLimitations['compiledlimitation'])) {
-        @eval('$result = (' . $aLimitations['compiledlimitation'] . ');');
+        $result = _MAX_evalSiteChannelCompiledLimitation($aLimitations['compiledlimitation']);
     }
 
     // Store the channel result for later use.
@@ -65,4 +65,206 @@ function MAX_checkSite_Channel($limitation, $op, $aParams = [])
     $GLOBALS['_MAX']['channel_results'][$limitation][$op] = $result;
 
     return $result;
+}
+
+if (!function_exists('_MAX_evalSiteChannelCompiledLimitation')) {
+    /**
+     * Safely evaluates a compiled delivery limitation expression without eval().
+     *
+     * Supports boolean literals (true/false), parentheses, negation (!),
+     * logical operators (and, or, &&, ||), and MAX_check*() calls generated
+     * by DeliveryLimitations::compileData(). Returns true on parse error.
+     */
+    function _MAX_evalSiteChannelCompiledLimitation(string $compiled): bool
+    {
+        $tokens = [];
+        $len = strlen($compiled);
+        $i = 0;
+
+        while ($i < $len) {
+            if (ctype_space($compiled[$i])) {
+                $i++;
+                continue;
+            }
+            $ch = $compiled[$i];
+            if ($ch === '(' || $ch === ')' || $ch === ',' || $ch === '!') {
+                $tokens[] = [$ch, $ch];
+                $i++;
+                continue;
+            }
+            if ($ch === '&' && $i + 1 < $len && $compiled[$i + 1] === '&') {
+                $tokens[] = ['&&', '&&'];
+                $i += 2;
+                continue;
+            }
+            if ($ch === '|' && $i + 1 < $len && $compiled[$i + 1] === '|') {
+                $tokens[] = ['||', '||'];
+                $i += 2;
+                continue;
+            }
+            if ($ch === "'") {
+                $i++;
+                $val = '';
+                $closed = false;
+                while ($i < $len) {
+                    if ($compiled[$i] === '\\' && $i + 1 < $len && ($compiled[$i + 1] === "'" || $compiled[$i + 1] === '\\')) {
+                        $val .= $compiled[$i + 1];
+                        $i += 2;
+                    } elseif ($compiled[$i] === "'") {
+                        $i++;
+                        $closed = true;
+                        break;
+                    } else {
+                        $val .= $compiled[$i];
+                        $i++;
+                    }
+                }
+                if (!$closed) {
+                    return true;
+                }
+                $tokens[] = ['STR', $val];
+                continue;
+            }
+            if (preg_match('/\G[A-Za-z_]\w*/', $compiled, $m, 0, $i)) {
+                $word = $m[0];
+                $lower = strtolower($word);
+                if ($lower === 'and' || $lower === 'or' || $lower === 'true' || $lower === 'false') {
+                    $tokens[] = [$lower, $lower];
+                } else {
+                    $tokens[] = ['IDENT', $word];
+                }
+                $i += strlen($word);
+                continue;
+            }
+            return true;
+        }
+
+        $pos = 0;
+        $count = count($tokens);
+        $error = false;
+
+        $parsePrimary = null;
+        $parseNot = null;
+        $parseBinAnd = null;
+        $parseBinOr = null;
+        $parseWordAnd = null;
+        $parseWordOr = null;
+
+        $parsePrimary = static function () use (&$tokens, &$pos, $count, &$error, &$parseWordOr): bool {
+            if ($error || $pos >= $count) {
+                $error = true;
+                return true;
+            }
+            [$type, $val] = $tokens[$pos];
+            if ($type === '(') {
+                $pos++;
+                $res = $parseWordOr();
+                if ($error || $pos >= $count || $tokens[$pos][0] !== ')') {
+                    $error = true;
+                    return true;
+                }
+                $pos++;
+                return $res;
+            }
+            if ($type === 'true') {
+                $pos++;
+                return true;
+            }
+            if ($type === 'false') {
+                $pos++;
+                return false;
+            }
+            if ($type === 'IDENT' && str_starts_with($val, 'MAX_check')) {
+                $fn = $val;
+                $pos++;
+                if ($pos >= $count || $tokens[$pos][0] !== '(') {
+                    $error = true;
+                    return true;
+                }
+                $pos++;
+                $args = [];
+                if ($pos < $count && $tokens[$pos][0] !== ')') {
+                    while (true) {
+                        if ($pos >= $count || $tokens[$pos][0] !== 'STR') {
+                            $error = true;
+                            return true;
+                        }
+                        $args[] = $tokens[$pos][1];
+                        $pos++;
+                        if ($pos < $count && $tokens[$pos][0] === ',') {
+                            $pos++;
+                            continue;
+                        }
+                        break;
+                    }
+                }
+                if ($pos >= $count || $tokens[$pos][0] !== ')') {
+                    $error = true;
+                    return true;
+                }
+                $pos++;
+                if (!function_exists($fn)) {
+                    $error = true;
+                    return true;
+                }
+                return (bool) $fn(...$args);
+            }
+            $error = true;
+            return true;
+        };
+
+        $parseNot = static function () use (&$tokens, &$pos, $count, &$error, &$parseNot, &$parsePrimary): bool {
+            if (!$error && $pos < $count && $tokens[$pos][0] === '!') {
+                $pos++;
+                return !$parseNot();
+            }
+            return $parsePrimary();
+        };
+
+        $parseBinAnd = static function () use (&$tokens, &$pos, $count, &$error, &$parseNot): bool {
+            $left = $parseNot();
+            while (!$error && $pos < $count && $tokens[$pos][0] === '&&') {
+                $pos++;
+                $right = $parseNot();
+                $left = $left && $right;
+            }
+            return $left;
+        };
+
+        $parseBinOr = static function () use (&$tokens, &$pos, $count, &$error, &$parseBinAnd): bool {
+            $left = $parseBinAnd();
+            while (!$error && $pos < $count && $tokens[$pos][0] === '||') {
+                $pos++;
+                $right = $parseBinAnd();
+                $left = $left || $right;
+            }
+            return $left;
+        };
+
+        $parseWordAnd = static function () use (&$tokens, &$pos, $count, &$error, &$parseBinOr): bool {
+            $left = $parseBinOr();
+            while (!$error && $pos < $count && $tokens[$pos][0] === 'and') {
+                $pos++;
+                $right = $parseBinOr();
+                $left = $left && $right;
+            }
+            return $left;
+        };
+
+        $parseWordOr = static function () use (&$tokens, &$pos, $count, &$error, &$parseWordAnd): bool {
+            $left = $parseWordAnd();
+            while (!$error && $pos < $count && $tokens[$pos][0] === 'or') {
+                $pos++;
+                $right = $parseWordAnd();
+                $left = $left || $right;
+            }
+            return $left;
+        };
+
+        $result = $parseWordOr();
+        if ($error || $pos !== $count) {
+            return true;
+        }
+        return $result;
+    }
 }
