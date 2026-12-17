@@ -161,7 +161,7 @@ $.extend(Datepicker.prototype, {
 			if (attrValue) {
 				inlineSettings = inlineSettings || {};
 				try {
-					inlineSettings[attrName] = eval(attrValue);
+					inlineSettings[attrName] = JSON.parse(attrValue);
 				} catch (err) {
 					inlineSettings[attrName] = attrValue;
 				}

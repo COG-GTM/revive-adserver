@@ -484,16 +484,18 @@ class Plugins_TestOfPlugins_Delivery_Site_Variable extends UnitTestCase
      */
     public function _evalCompiledLimitation($compiledlimitation, $data)
     {
-        // Add the $data parameter to the end of the compiled limitation string
-        $compiledlimitation = preg_replace('#\)$#', ', $data)', $compiledlimitation);
+        if (!preg_match("/^(MAX_check[A-Za-z0-9_]+)\('((?:\\\\.|[^'\\\\])*)'\s*,\s*'((?:\\\\.|[^'\\\\])*)'\)$/", trim($compiledlimitation), $matches)) {
+            return [];
+        }
 
-        // Set $result to something other than null/true/false so we can detect eval errors
-        $result = [];
+        $function = $matches[1];
+        if (!function_exists($function)) {
+            return [];
+        }
 
-        // Eval the function
-        @eval('$result = (' . $compiledlimitation . ');');
+        $limitation = str_replace(["\\'", '\\\\'], ["'", '\\'], $matches[2]);
+        $op = str_replace(["\\'", '\\\\'], ["'", '\\'], $matches[3]);
 
-        // Return the result of the eval
-        return $result;
+        return $function($limitation, $op, $data);
     }
 }

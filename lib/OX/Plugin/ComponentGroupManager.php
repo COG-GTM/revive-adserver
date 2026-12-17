@@ -2030,30 +2030,4 @@ class OX_Plugin_ComponentGroupManager
         $result = preg_replace($aPattern, $aReplace, $path . $file);
         return $result;
     }
-
-    /* possible replacement for _instantiateClass() with params
-      function Generator() {
-
-       $numargs = func_num_args();
-
-       $classname = func_get_arg(0);
-       $argstring='';
-       if ($numargs > 1) {
-          $arg_list = func_get_args();
-
-          for ($x=1; $x<$numargs; $x++) {
-             $argstring .= '$arg_list['.$x.']';
-             if ($x != $numargs-1) $argstring .= ',';
-          }
-       }
-
-       if (class_exists("Custom{$classname}")) {
-          $classname = "Custom{$classname}";
-          if ($argstring) return eval("return new $classname($argstring);");
-          return new $classname;
-       }
-
-       if ($argstring) return eval("return new $classname($argstring);");
-       return new $classname;
-    } */
 }

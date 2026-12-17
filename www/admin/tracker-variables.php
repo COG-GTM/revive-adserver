@@ -559,7 +559,7 @@ phpAds_SessionDataStore();
     {
         if (document.forms && document.getElementsByTagName)
         {
-            var fields = eval('field.form.getElementsByTagName("input");');
+            var fields = field.form.getElementsByTagName("input");
 
             for (i=0; i < fields.length; i++)
             {
